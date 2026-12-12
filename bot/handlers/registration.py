@@ -16,6 +16,20 @@ async def start_registration(message: Message, state: FSMContext) -> None:
     await message.answer("Как тебя называть в анкете?")
 
 
+@router.message(Command("cancel"))
+async def cancel_registration(message: Message, state: FSMContext) -> None:
+    current_state = await state.get_state()
+
+    if current_state is None:
+        await message.answer("Сейчас анкета не заполняется.")
+        return
+
+    await state.clear()
+    await message.answer(
+        "Я отменил заполнение анкеты. Чтобы начать заново, отправь /register."
+    )
+
+
 @router.message(RegistrationStates.display_name)
 async def process_display_name(message: Message, state: FSMContext) -> None:
     if not message.text or not message.text.strip():
