@@ -2,9 +2,9 @@ import asyncio
 import os
 
 from aiogram import Bot, Dispatcher
-from aiogram.filters import Command, CommandStart
-from aiogram.types import Message
 from dotenv import load_dotenv
+
+from bot.handlers.commands import router as commands_router
 
 
 load_dotenv()
@@ -14,19 +14,7 @@ if not TOKEN:
     raise ValueError("Не найден токен бота. Добавьте BOT_TOKEN в файл .env")
 
 dp = Dispatcher()
-
-
-@dp.message(CommandStart())
-async def start_handler(message: Message) -> None:
-    await message.answer("Привет! Это бот SkillSwap.")
-
-
-@dp.message(Command("help"))
-async def help_handler(message: Message) -> None:
-    await message.answer(
-        "SkillSwap помогает найти партнера для совместного обучения.\n\n"
-        "Бот пока в разработке."
-    )
+dp.include_router(commands_router)
 
 
 async def main() -> None:
