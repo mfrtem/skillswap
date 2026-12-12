@@ -8,3 +8,11 @@ main_menu = ReplyKeyboardMarkup(
     ],
     resize_keyboard=True,
 )
+
+
+registration_menu = ReplyKeyboardMarkup(
+    keyboard=[
+        [KeyboardButton(text="Отменить заполнение")]
+    ],
+    resize_keyboard=True,
+)

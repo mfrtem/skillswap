@@ -4,6 +4,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
 from bot.states import RegistrationStates
+from bot.keyboards import main_menu, registration_menu
 
 
 router = Router()
@@ -14,10 +15,14 @@ router = Router()
 async def start_registration(message: Message, state: FSMContext) -> None:
     await state.clear()
     await state.set_state(RegistrationStates.display_name)
-    await message.answer("Как тебя называть в анкете?")
+    await message.answer(
+        "Как тебя называть в анкете?",
+        reply_markup=registration_menu,
+    )
 
 
 @router.message(Command("cancel"))
+@router.message(F.text == "Отменить заполнение")
 async def cancel_registration(message: Message, state: FSMContext) -> None:
     current_state = await state.get_state()
 
@@ -27,7 +32,8 @@ async def cancel_registration(message: Message, state: FSMContext) -> None:
 
     await state.clear()
     await message.answer(
-        "Я отменил заполнение анкеты. Чтобы начать заново, отправь /register."
+        "Я отменил заполнение анкеты. Чтобы начать заново, отправь /register.",
+        reply_markup=main_menu,
     )
 
 
@@ -48,5 +54,6 @@ async def process_display_name(message: Message, state: FSMContext) -> None:
     await state.update_data(display_name=display_name)
     await state.set_state(None)
     await message.answer(
-        f"Записал имя: {display_name}. Остальные вопросы анкеты добавим позже"
+        f"Записал имя: {display_name}. Остальные вопросы анкеты добавим позже",
+        reply_markup=main_menu,
     )
