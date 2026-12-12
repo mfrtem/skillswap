@@ -37,6 +37,13 @@ async def process_display_name(message: Message, state: FSMContext) -> None:
         return
 
     display_name = message.text.strip()
+
+    if display_name.startswith("/"):
+        await message.answer(
+            "Я жду имя. Введи его текстом или отправь /cancel для отмены."
+        )
+        return
+
     await state.update_data(display_name=display_name)
     await state.set_state(None)
     await message.answer(

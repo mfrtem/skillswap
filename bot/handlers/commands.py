@@ -13,7 +13,12 @@ async def start_handler(message: Message) -> None:
 
 @router.message(Command("help"))
 async def help_handler(message: Message) -> None:
-    await message.answer(
+    help_text = (
         "SkillSwap помогает найти партнера для совместного обучения.\n\n"
-        "Бот пока в разработке."
+        "Доступные команды:\n"
+        "/start – начать работу\n"
+        "/register – начать заполнение анкеты\n"
+        "/cancel – отменить заполнение анкеты\n"
+        "/help – показать эту справку"
     )
+    await message.answer(help_text)
