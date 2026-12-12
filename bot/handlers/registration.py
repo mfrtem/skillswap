@@ -1,4 +1,4 @@
-from aiogram import Router
+from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
@@ -10,6 +10,7 @@ router = Router()
 
 
 @router.message(Command("register"))
+@router.message(F.text == "Заполнить анкету")
 async def start_registration(message: Message, state: FSMContext) -> None:
     await state.clear()
     await state.set_state(RegistrationStates.display_name)
