@@ -5,6 +5,7 @@ from aiogram.types import Message
 
 from bot.states import RegistrationStates
 from bot.keyboards import main_menu, registration_menu
+from bot.database import save_user_identity
 
 
 router = Router()
@@ -52,6 +53,16 @@ async def process_display_name(message: Message, state: FSMContext) -> None:
         return
 
     await state.update_data(display_name=display_name)
+    user = message.from_user
+    if user is None:
+        await message.answer("Не удалось определить твой Telegram-аккаунт. Попробуй еще раз.")
+        return
+
+    await save_user_identity(
+        user_id=user.id,
+        display_name=display_name,
+        username=user.username,
+    )
     await state.set_state(None)
     await message.answer(
         f"Записал имя: {display_name}. Остальные вопросы анкеты добавим позже",
