@@ -5,17 +5,18 @@ FEATURE_NAMES = [
     "has_top1_match",
     "sex_match",
     "reverse_sex_match",
-    "age_diff",
+    "direct_are_score"
+    "reverse_are_score",
     "format_match",
 ]
 
 def directed_skill_score(wants:list[tuple[str,int]], teaches:list[tuple[str, int]]) -> float:
-    '''
+    """
     функия которая считает скор для совпадения навыков что пользователь хочет получить с тем что ему могут предложить
     :param wants: список того что хочет получить с приоритетами
     :param teaches: список того что может предложить с приоритетами
     :return: их уровень совпадения, лежит от 0 до 1
-    '''
+    """
     if not wants or not teaches :
         return 0.0
     # владеет скилами от 1 до 3 т.е при владении 1 получает 3 поинта в копилку
@@ -32,9 +33,21 @@ def directed_skill_score(wants:list[tuple[str,int]], teaches:list[tuple[str, int
 
     return matched / max_matched if max_matched else 0.0
 
+def age_calcul(diff:int, gap: int| None  ) -> float:
+    """
+    Функция для подсчета скора возраста
+    :param diff: разность возрастов
+    :param gap: приемлемый разброс
+    :return: скор
+    """
+    # нейтральный геп, аналог эни
+    if gap == -1 :
+        return 1.0
+    return float(1 / ( 1 + diff / (gap + 1)))
+
 # Сборка всех 8 признаков для пары анкет
 def extract_features(profile: dict, candidate: dict) -> list[float]:
-    '''
+    """
     Функция приводящая словарь с параметрами из базы данных в понятные признаки для обучения
     :param profile: анкета пользователя ДЛЯ которого подбираем
     :param candidate: анкета пользователя КОТОРОГО рассматриваем
@@ -44,9 +57,9 @@ def extract_features(profile: dict, candidate: dict) -> list[float]:
         has_top1_match - скор, показывающий имеет ли учитель навыки на первостепенное желание
         sex_match - бинарный скор совпадение по полу для пользователя
         reverse_sex_match - бинарынй совпадения по полу для партнера
-        age_diff - совпадения по возрасту
+        age_score - скор для возраста
         format_match - совпадения по формату
-    '''
+    """
     p_learn = profile.get("wants_to_learn", [])
     p_teach = profile.get("can_teach", [])
     c_learn = candidate.get("wants_to_learn", [])
@@ -73,9 +86,15 @@ def extract_features(profile: dict, candidate: dict) -> list[float]:
     sex_match = 1.0 if p_pref_sex in ("any", candidate.get("sex")) else 0.0
     reverse_sex_match = 1.0 if c_pref_sex in ("any", profile.get("sex")) else 0.0
 # по возрасту
-    p_pref_age = profile.get("preferred_age")
+    p_age = profile.get("age")
     c_age = candidate.get("age")
-    age_diff = float(abs(c_age - p_pref_age))
+    age_diff = abs(c_age - p_age)
+
+    p_gap = profile.get("gap")
+    c_gap = candidate.get("gap")
+
+    direct_are_score = age_calcul(age_diff, c_gap )
+    reverse_are_score = age_calcul(age_diff, p_gap )
 # митка
     p_fmt = profile.get("format", "any")
     c_fmt = candidate.get("format", "any")
@@ -88,17 +107,18 @@ def extract_features(profile: dict, candidate: dict) -> list[float]:
         has_top1_match,
         sex_match,
         reverse_sex_match,
-        age_diff,
-        format_match,
+        direct_are_score,
+        reverse_are_score,
+        format_match
     ]
 
 def build_reason(profile: dict, candidate: dict) -> str:
-    '''
+    """
     Функция для выводов сообщений после того как мы разберем все данные, из частей собирает нам ответ пользователю по парметрам
     :param profile: анкета пользователя
     :param candidate: анкета кандидата
     :return: выводим корректное сообщение
-    '''
+    """
 
     parts = []
 
