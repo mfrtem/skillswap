@@ -5,9 +5,9 @@ FEATURE_NAMES = [
     "has_top1_match",
     "sex_match",
     "reverse_sex_match",
-    "direct_are_score"
-    "reverse_are_score",
-    "format_match",
+    "direct_age_score",
+    "reverse_age_score",
+    "format_match"
 ]
 
 def directed_skill_score(wants:list[tuple[str,int]], teaches:list[tuple[str, int]]) -> float:
@@ -72,9 +72,7 @@ def extract_features(profile: dict, candidate: dict) -> list[float]:
     p_learn_set = {s.lower() for s, _ in p_learn}
     c_learn_set = {s.lower() for s, _ in c_learn}
     union_learn = p_learn_set | c_learn_set
-    buddy_skill_score = (
-        len(p_learn_set & c_learn_set) / len(union_learn) if union_learn else 0.0
-    )
+    buddy_skill_score = ( len(p_learn_set & c_learn_set) / len(union_learn) if union_learn else 0.0 )
 
     c_teach_set = {s.lower() for s, _ in c_teach}
     top1_skills = [s.lower() for s, rank in p_learn if rank == 1]
@@ -93,8 +91,8 @@ def extract_features(profile: dict, candidate: dict) -> list[float]:
     p_gap = profile.get("gap")
     c_gap = candidate.get("gap")
 
-    direct_are_score = age_calcul(age_diff, c_gap )
-    reverse_are_score = age_calcul(age_diff, p_gap )
+    direct_are_score = age_calcul(age_diff, p_gap )
+    reverse_are_score = age_calcul(age_diff, c_gap )
 # митка
     p_fmt = profile.get("format", "any")
     c_fmt = candidate.get("format", "any")
