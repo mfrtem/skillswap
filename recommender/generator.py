@@ -15,7 +15,7 @@ GAPS = [-1, 0, 2, 5, 10]
 
 def random_skills() -> list[tuple[str, int]]:
     """
-    войд функция которая гененирует случайным образом для нас список навыков ( желаний ) с приоритетами
+    функция которая гененирует случайным образом для нас список навыков ( желаний ) с приоритетами
     :return: список навыков ( желаний ) с приоритетами
     """
     k = rng.randint(1, 3)
@@ -81,7 +81,6 @@ def generate_dataset(n_users: int = 300, n_pairs: int = 6000,seed: int = SEED) -
         y_list.append(label)
 
     return np.array(X_list), np.array(y_list)
-
 
 if __name__ == "__main__":
     X, y = generate_dataset()
