@@ -4,7 +4,7 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
 from bot.states import RegistrationStates
-from bot.keyboards import main_menu, registration_menu
+from bot.keyboards import main_menu, registration_menu, sex_menu
 from bot.database import save_user_identity
 
 
@@ -63,8 +63,67 @@ async def process_display_name(message: Message, state: FSMContext) -> None:
         display_name=display_name,
         username=user.username,
     )
+    await state.set_state(RegistrationStates.age)
+    await message.answer(
+        f"Записал имя: {display_name}.\nСколько тебе лет? Введи число.",
+        reply_markup=registration_menu,
+    )
+
+
+@router.message(RegistrationStates.age)
+async def process_age(message: Message, state: FSMContext) -> None:
+    if not message.text:
+        await message.answer("Введи возраст числом.")
+        return
+
+    try:
+        age = int(message.text.strip())
+    except ValueError:
+        await message.answer("Возраст нужно ввести целым числом.")
+        return
+
+    if age <= 0:
+        await message.answer("Возраст должен быть положительным числом.")
+        return
+
+    if age > 120:
+        await message.answer("Введи возраст от 1 до 120 лет.") # или "введи настоящий возраст" 
+        return
+
+    await state.update_data(age=age)
+    await state.set_state(RegistrationStates.sex)
+    await message.answer(
+        f"Записал возраст: {age}. Выбери свой пол:",
+        reply_markup=sex_menu,
+    )
+
+
+@router.message(RegistrationStates.sex)
+async def process_sex(message: Message, state: FSMContext) -> None:
+    sex_values = {
+        "Мужчина": "M",
+        "Женщина": "F",
+    }
+    sex = sex_values.get(message.text)
+
+    if sex is None:
+        await message.answer(
+            "Выбери «Мужчина» или «Женщина» кнопкой.",
+            reply_markup=sex_menu,
+        )
+        return
+
+    sex_labels = {
+        "M": "мужчина",
+        "F": "женщина",
+    }
+    sex_label = sex_labels[sex]
+
+    await state.update_data(sex=sex)
     await state.set_state(None)
     await message.answer(
-        f"Записал имя: {display_name}. Остальные вопросы анкеты добавим позже",
+        f"Записал пол: {sex_label}. Остальное позже.",
         reply_markup=main_menu,
     )
+
+

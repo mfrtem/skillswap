@@ -16,3 +16,14 @@ registration_menu = ReplyKeyboardMarkup(
     ],
     resize_keyboard=True,
 )
+
+sex_menu = ReplyKeyboardMarkup(
+    keyboard=[
+        [
+            KeyboardButton(text="Мужчина"),
+            KeyboardButton(text="Женщина"),
+        ],
+        [KeyboardButton(text="Отменить заполнение")],
+    ],
+    resize_keyboard=True,
+)
