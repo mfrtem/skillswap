@@ -258,10 +258,13 @@ async def process_want_to_learn(
         suggested_skill = suggest_skill_name(message.text)
 
         if suggested_skill is not None:
-            await state.update_data(suggested_learn_skill=suggested_skill)
+            await state.update_data(
+                suggested_skill=suggested_skill,
+                pending_skill_list="wants_to_learn",
+            )
             await state.set_state(RegistrationStates.confirm_skill)
             await message.answer(
-                f"Возможно, ты имел в виду «{suggested_skill}»?",
+                f"Похожий навык в каталоге: «{suggested_skill}». Подходит?",
                 reply_markup=skill_suggestion_menu,
             )
             return
@@ -287,8 +290,8 @@ async def process_want_to_learn(
     await state.set_state(RegistrationStates.learn_priority)
     await message.answer(
         f"Нашел навык: {skill_name}.\n"
-        "Насколько важно его изучить?\n"
-        "Выбери 1 (самый важный), 2 (важный) или 3 (наименее важный).",
+        "Выбери приоритет: 1 — самый высокий, "
+        "2 — средний, 3 — самый низкий.",
         reply_markup=skill_rank_menu,
     )
 
@@ -298,9 +301,29 @@ async def process_confirm_skill(
     message: Message,
     state: FSMContext,
 ) -> None:
-    if message.text == "Ввести заново":
-        await state.update_data(suggested_learn_skill=None)
+    data = await state.get_data()
+    skill_list_name = data.get("pending_skill_list")
+
+    input_states = {
+        "wants_to_learn": RegistrationStates.wants_to_learn,
+        "can_teach": RegistrationStates.can_teach,
+    }
+    input_state = input_states.get(skill_list_name)
+
+    if input_state is None:
         await state.set_state(RegistrationStates.wants_to_learn)
+        await message.answer(
+            "Напиши название навыка заново.",
+            reply_markup=registration_menu,
+        )
+        return
+    
+    if message.text == "Ввести заново":
+        await state.update_data(
+            suggested_skill=None,
+            pending_skill_list=None,
+        )
+        await state.set_state(input_state)
         await message.answer(
             "Хорошо. Напиши название навыка заново.",
             reply_markup=registration_menu,
@@ -314,39 +337,56 @@ async def process_confirm_skill(
         )
         return
 
-    data = await state.get_data()
-    skill_name = data.get("suggested_learn_skill")
+    skill_name = data.get("suggested_skill")
 
     if skill_name is None:
-        await state.set_state(RegistrationStates.wants_to_learn)
+        await state.set_state(input_state)
         await message.answer(
             "Не удалось получить название навыка. Напиши его еще раз.",
             reply_markup=registration_menu,
         )
         return
 
-    wants_to_learn = data.get("wants_to_learn", [])
+    existing_skills = data.get(skill_list_name, [])
 
-    if any(existing_skill == skill_name for existing_skill, _ in wants_to_learn):
-        await state.update_data(suggested_learn_skill=None)
-        await state.set_state(RegistrationStates.wants_to_learn)
+    if any(existing_skill == skill_name for existing_skill, _ in existing_skills):
+        await state.update_data(
+            suggested_skill=None,
+            pending_skill_list=None,
+        )
+        await state.set_state(input_state)
         await message.answer(
             f"{skill_name} уже есть в списке. Введи другой навык.",
             reply_markup=registration_menu,
         )
         return
 
+    if skill_list_name == "wants_to_learn":
+        next_state = RegistrationStates.learn_priority
+        pending_key = "pending_learn_skill"
+        prompt = (
+            f"Записал навык: {skill_name}.\n"
+            "Выбери приоритет: 1 — самый высокий, "
+            "2 — средний, 3 — самый низкий."   
+        )
+    else:
+        next_state = RegistrationStates.teach_level
+        pending_key = "pending_teach_skill"
+        prompt = (
+            f"Нашел навык: {skill_name}.\n"
+            "Выбери уровень владения: 1 – продвинутый, " 
+            "2 – средний, 3 – базовый."
+        )
+
     await state.update_data(
-        pending_learn_skill=skill_name,
-        suggested_learn_skill=None,
+        **{
+            pending_key: skill_name,
+            "suggested_skill": None,
+            "pending_skill_list": None,
+        }
     )
-    await state.set_state(RegistrationStates.learn_priority)
-    await message.answer(
-        f"Записал навык: {skill_name}.\n"
-        "Насколько важно его изучить? "
-        "Выбери 1 (самый важный), 2 (важный) или 3 (наименее важный)",
-        reply_markup=skill_rank_menu,
-    )
+    await state.set_state(next_state)
+    await message.answer(prompt, reply_markup=skill_rank_menu)
 
 
 @router.message(RegistrationStates.learn_priority)
@@ -363,7 +403,8 @@ async def process_learn_priority(
 
     if priority is None:
         await message.answer(
-            "Выбери приоритет кнопкой: 1, 2 или 3.",
+            "Выбери кнопкой: 1 — самый высокий приоритет, "
+            "2 — средний, 3 — самый низкий.",
             reply_markup=skill_rank_menu,
         )
         return
@@ -412,6 +453,140 @@ async def process_learn_more(
         await message.answer(
             "Каким навыком ты готов обучать?\nНапиши его название.",
             reply_markup=registration_menu,
+        )
+        return
+
+    await message.answer(
+        "Выбери «Добавить еще» или «Готово».",
+        reply_markup=skill_more_menu,
+    )
+
+
+@router.message(RegistrationStates.can_teach)
+async def process_can_teach(
+    message: Message,
+    state: FSMContext,
+) -> None:
+    if not message.text or not message.text.strip():
+        await message.answer(
+            "Напиши название навыка текстом.",
+            reply_markup=registration_menu,
+        )
+        return
+
+    skill_name = normalize_skill_name(message.text)
+
+    if skill_name is None:
+        suggested_skill = suggest_skill_name(message.text)
+
+        if suggested_skill is not None:
+            await state.update_data(
+                suggested_skill=suggested_skill,
+                pending_skill_list="can_teach",
+            )
+            await state.set_state(RegistrationStates.confirm_skill)
+            await message.answer(
+                f"Похожий навык в каталоге: «{suggested_skill}». Подходит?",
+                reply_markup=skill_suggestion_menu,
+            )
+            return
+
+        await message.answer(
+            "Не нашел такой навык в каталоге. "
+            "Проверь написание или введи другой навык.",
+            reply_markup=registration_menu,
+        )
+        return
+
+    data = await state.get_data()
+    can_teach = data.get("can_teach", [])
+
+    if any(existing_skill == skill_name for existing_skill, _ in can_teach):
+        await message.answer(
+            f"{skill_name} уже есть в списке. Введи другой навык.",
+            reply_markup=registration_menu,
+        )
+        return
+
+    await state.update_data(pending_teach_skill=skill_name)
+    await state.set_state(RegistrationStates.teach_level)
+    await message.answer(
+        f"Нашел навык: {skill_name}.\n"
+        "Выбери уровень владения: 1 – продвинутый, "
+        "2 – средний, 3 – базовый.",
+        reply_markup=skill_rank_menu,
+    )
+
+
+@router.message(RegistrationStates.teach_level)
+async def process_teach_level(
+    message: Message,
+    state: FSMContext,
+) -> None:
+    level_values = {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+    }
+    level = level_values.get(message.text.strip() if message.text else "")
+
+    if level is None:
+        await message.answer(
+            "Выбери кнопкой: 1 – продвинутый, 2 – средний, 3 – базовый.",
+            reply_markup=skill_rank_menu,
+        )
+        return
+
+    data = await state.get_data()
+    skill_name = data.get("pending_teach_skill")
+
+    if skill_name is None:
+        await state.set_state(RegistrationStates.can_teach)
+        await message.answer(
+            "Не удалось получить навык. Напиши его еще раз.",
+            reply_markup=registration_menu,
+        )
+        return
+
+    can_teach = data.get("can_teach", [])
+    can_teach.append((skill_name, level))
+
+    level_labels = {
+        1: "продвинутый",
+        2: "средний",
+        3: "базовый",
+    }
+
+    await state.update_data(
+        can_teach=can_teach,
+        pending_teach_skill=None,
+    )
+    await state.set_state(RegistrationStates.teach_more)
+    await message.answer(
+        f"Добавил {skill_name}, уровень – {level_labels[level]}. "
+        "Добавить еще навык или закончить список?",
+        reply_markup=skill_more_menu,
+    )
+
+
+@router.message(RegistrationStates.teach_more)
+async def process_teach_more(
+    message: Message,
+    state: FSMContext,
+) -> None:
+    if message.text == "Добавить еще":
+        await state.set_state(RegistrationStates.can_teach)
+        await message.answer(
+            "Напиши название следующего навыка.",
+            reply_markup=registration_menu,
+        )
+        return
+
+    if message.text == "Готово":
+        await state.set_state(None)
+        await message.answer(
+            "На этом пока закончили заполнение анкеты.",
+            reply_markup=main_menu,
         )
         return
 
