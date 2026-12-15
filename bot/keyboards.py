@@ -59,3 +59,37 @@ format_menu = ReplyKeyboardMarkup(
     ],
     resize_keyboard=True,
 )
+
+skill_rank_menu = ReplyKeyboardMarkup(
+    keyboard=[
+        [
+            KeyboardButton(text="1"),
+            KeyboardButton(text="2"),
+            KeyboardButton(text="3"),
+        ],
+        [KeyboardButton(text="Отменить заполнение")],
+    ],
+    resize_keyboard=True,
+)
+
+
+skill_more_menu = ReplyKeyboardMarkup(
+    keyboard=[
+        [KeyboardButton(text="Добавить еще")],
+        [KeyboardButton(text="Готово")],
+        [KeyboardButton(text="Отменить заполнение")],
+    ],
+    resize_keyboard=True,
+)
+
+
+skill_suggestion_menu = ReplyKeyboardMarkup(
+    keyboard=[
+        [
+            KeyboardButton(text="Да, это он"),
+            KeyboardButton(text="Ввести заново"),
+        ],
+        [KeyboardButton(text="Отменить заполнение")],
+    ],
+    resize_keyboard=True,
+)
