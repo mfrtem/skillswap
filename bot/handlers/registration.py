@@ -4,7 +4,12 @@ from aiogram.fsm.context import FSMContext
 from aiogram.types import Message
 
 from bot.states import RegistrationStates
-from bot.keyboards import main_menu, registration_menu, sex_menu
+from bot.keyboards import (
+    main_menu,
+    registration_menu,
+    sex_menu,
+    preferred_sex_menu,
+)
 from bot.database import save_user_identity
 
 
@@ -120,10 +125,42 @@ async def process_sex(message: Message, state: FSMContext) -> None:
     sex_label = sex_labels[sex]
 
     await state.update_data(sex=sex)
-    await state.set_state(None)
+    await state.set_state(RegistrationStates.preferred_sex)
     await message.answer(
-        f"Записал пол: {sex_label}. Остальное позже.",
-        reply_markup=main_menu,
+        f"Записал пол: {sex_label}.\nКакой пол партнера тебе подходит?",
+        reply_markup=preferred_sex_menu,
     )
 
+
+@router.message(RegistrationStates.preferred_sex)
+async def process_preferred_sex(
+    message: Message,
+    state: FSMContext,
+) -> None:
+    preferred_sex_values = {
+        "Мужчина": "M",
+        "Женщина": "F",
+        "Любой": "any",
+    }
+    preferred_sex = preferred_sex_values.get(message.text)
+
+    if preferred_sex is None:
+        await message.answer(
+            "Выбери «Мужчина», «Женщина» или «Любой» кнопкой.",
+            reply_markup=preferred_sex_menu,
+        )
+        return
+
+    preferred_sex_labels = {
+        "M": "мужчина",
+        "F": "женщина",
+        "any": "любой",
+    }
+
+    await state.update_data(preferred_sex=preferred_sex)
+    await state.set_state(None)
+    await message.answer(
+        f"Записал предпочтение: {preferred_sex_labels[preferred_sex]}. Остальное позже.",
+        reply_markup=main_menu,
+    )
 
