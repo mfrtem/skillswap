@@ -10,6 +10,7 @@ from bot.keyboards import (
     sex_menu,
     preferred_sex_menu,
     gap_menu,
+    format_menu,
 )
 from bot.database import save_user_identity
 
@@ -197,9 +198,38 @@ async def process_gap(message: Message, state: FSMContext) -> None:
         gap_label = f"допустимая разница – до {gap} лет"
 
     await state.update_data(gap=gap)
-    await state.set_state(None)
+    await state.set_state(RegistrationStates.format)
     await message.answer(
-        f"Записал: {gap_label}. Остальное позже.",
-        reply_markup=main_menu,
+        f"Записал: {gap_label}.\nКакой формат занятий тебе подходит?",
+        reply_markup=format_menu,
     )
 
+
+@router.message(RegistrationStates.format)
+async def process_format(message: Message, state: FSMContext) -> None:
+    format_values = {
+        "Онлайн": "online",
+        "Очно": "offline",
+        "Любой формат": "any",
+    }
+    selected_format = format_values.get(message.text)
+
+    if selected_format is None:
+        await message.answer(
+            "Выбери формат кнопкой: «Онлайн», «Очно» или «Любой формат».",
+            reply_markup==format_menu,
+        )
+        return
+
+    format_labels = {
+        "online": "онлайн",
+        "offline": "очно",
+        "any": "любой",
+    }
+
+    await state.update_data(format=selected_format)
+    await state.set_state(None)
+    await message.answer(
+        f"Записал формат: {format_labels[selected_format]}. Остальнок позже.",
+        reply_markup=main_menu,
+    )

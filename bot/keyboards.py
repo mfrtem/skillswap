@@ -47,3 +47,15 @@ gap_menu = ReplyKeyboardMarkup(
     ],
     resize_keyboard=True,
 )
+
+format_menu = ReplyKeyboardMarkup(
+    keyboard=[
+        [
+            KeyboardButton(text="Онлайн"),
+            KeyboardButton(text="Очно"),
+        ],
+        [KeyboardButton(text="Любой формат")],
+        [KeyboardButton(text="Отменить заполнение")],
+    ],
+    resize_keyboard=True,
+)
