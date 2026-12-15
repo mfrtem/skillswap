@@ -9,6 +9,7 @@ from bot.keyboards import (
     registration_menu,
     sex_menu,
     preferred_sex_menu,
+    gap_menu,
 )
 from bot.database import save_user_identity
 
@@ -158,9 +159,47 @@ async def process_preferred_sex(
     }
 
     await state.update_data(preferred_sex=preferred_sex)
+    await state.set_state(RegistrationStates.gap)
+    await message.answer(
+        f"Записал предпочтение: {preferred_sex_labels[preferred_sex]}.\n"
+        "На сколько лет может отличаться возраст напарника? "
+        "Введи число или нажми «Не важно».",
+        reply_markup=gap_menu,
+    )
+
+
+@router.message(RegistrationStates.gap)
+async def process_gap(message: Message, state: FSMContext) -> None:
+    if not message.text:
+        await message.answer("Введи число от 0 до 120 или нажми «Не важно».")
+        return
+
+    gap_text = message.text.strip()
+
+    if gap_text == "Не важно":
+        gap = -1
+        gap_label = "разница в возрасте не важна"
+    else:
+        try:
+            gap = int(gap_text)
+        except ValueError:
+            await message.answer(
+                "Введи целое число от 0 до 120 или нажми «Не важно»."
+            )
+            return
+
+        if not 0 <= gap <= 120:
+            await message.answer(
+                "Введи число от 0 до 120 или нажми «Не важно»."
+            )
+            return
+
+        gap_label = f"допустимая разница – до {gap} лет"
+
+    await state.update_data(gap=gap)
     await state.set_state(None)
     await message.answer(
-        f"Записал предпочтение: {preferred_sex_labels[preferred_sex]}. Остальное позже.",
+        f"Записал: {gap_label}. Остальное позже.",
         reply_markup=main_menu,
     )
 

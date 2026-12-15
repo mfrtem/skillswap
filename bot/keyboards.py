@@ -39,3 +39,11 @@ preferred_sex_menu = ReplyKeyboardMarkup(
     ],
     resize_keyboard=True,
 )
+
+gap_menu = ReplyKeyboardMarkup(
+    keyboard=[
+        [KeyboardButton(text="Не важно")],
+        [KeyboardButton(text="Отменить заполнение")],
+    ],
+    resize_keyboard=True,
+)
