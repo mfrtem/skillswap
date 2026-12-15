@@ -217,7 +217,7 @@ async def process_format(message: Message, state: FSMContext) -> None:
     if selected_format is None:
         await message.answer(
             "Выбери формат кнопкой: «Онлайн», «Очно» или «Любой формат».",
-            reply_markup==format_menu,
+            reply_markup=format_menu,
         )
         return
 
@@ -230,6 +230,6 @@ async def process_format(message: Message, state: FSMContext) -> None:
     await state.update_data(format=selected_format)
     await state.set_state(None)
     await message.answer(
-        f"Записал формат: {format_labels[selected_format]}. Остальнок позже.",
+        f"Записал формат: {format_labels[selected_format]}. Остальное позже.",
         reply_markup=main_menu,
     )
