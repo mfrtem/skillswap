@@ -68,37 +68,9 @@ async def process_display_name(message: Message, state: FSMContext) -> None:
         display_name=display_name,
         username=user.username,
     )
-    await state.set_state(RegistrationStates.age)
-    await message.answer(
-        f"Записал имя: {display_name}.\nСколько тебе лет? Введи число.",
-        reply_markup=registration_menu,
-    )
-
-
-@router.message(RegistrationStates.age)
-async def process_age(message: Message, state: FSMContext) -> None:
-    if not message.text:
-        await message.answer("Введи возраст числом.")
-        return
-
-    try:
-        age = int(message.text.strip())
-    except ValueError:
-        await message.answer("Возраст нужно ввести целым числом.")
-        return
-
-    if age <= 0:
-        await message.answer("Возраст должен быть положительным числом.")
-        return
-
-    if age > 120:
-        await message.answer("Введи возраст от 1 до 120 лет.") # или "введи настоящий возраст" 
-        return
-
-    await state.update_data(age=age)
     await state.set_state(RegistrationStates.sex)
     await message.answer(
-        f"Записал возраст: {age}. Выбери свой пол:",
+        f"Записал имя: {display_name}.\nВыбери свой пол:",
         reply_markup=sex_menu,
     )
 
@@ -125,9 +97,37 @@ async def process_sex(message: Message, state: FSMContext) -> None:
     sex_label = sex_labels[sex]
 
     await state.update_data(sex=sex)
+    await state.set_state(RegistrationStates.age)
+    await message.answer(
+        f"Записал пол: {sex_label}.\nСколько тебе лет? Введи число.",
+        reply_markup=registration_menu,
+    )
+
+
+@router.message(RegistrationStates.age)
+async def process_age(message: Message, state: FSMContext) -> None:
+    if not message.text:
+        await message.answer("Введи возраст числом.")
+        return
+
+    try:
+        age = int(message.text.strip())
+    except ValueError:
+        await message.answer("Возраст нужно ввести целым числом.")
+        return
+
+    if age <= 0:
+        await message.answer("Возраст должен быть положительным числом.")
+        return
+
+    if age > 120:
+        await message.answer("Введи возраст от 1 до 120 лет.")
+        return
+
+    await state.update_data(age=age)
     await state.set_state(RegistrationStates.preferred_sex)
     await message.answer(
-        f"Записал пол: {sex_label}.\nКакой пол партнера тебе подходит?",
+        f"Записал возраст: {age}.\nКакой пол партнера тебе подходит?",
         reply_markup=preferred_sex_menu,
     )
 
