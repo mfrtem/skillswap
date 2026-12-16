@@ -15,7 +15,7 @@ from bot.keyboards import (
     skill_rank_menu,
     skill_suggestion_menu,
 )
-from bot.database import save_user_identity
+from bot.database import save_user_profile
 from bot.skill_catalog import normalize_skill_name, suggest_skill_name
 
 
@@ -64,16 +64,6 @@ async def process_display_name(message: Message, state: FSMContext) -> None:
         return
 
     await state.update_data(display_name=display_name)
-    user = message.from_user
-    if user is None:
-        await message.answer("Не удалось определить твой Telegram-аккаунт. Попробуй еще раз.")
-        return
-
-    await save_user_identity(
-        user_id=user.id,
-        display_name=display_name,
-        username=user.username,
-    )
     await state.set_state(RegistrationStates.sex)
     await message.answer(
         f"Записал имя: {display_name}.\nВыбери свой пол:",
@@ -583,9 +573,31 @@ async def process_teach_more(
         return
 
     if message.text == "Готово":
-        await state.set_state(None)
+        data = await state.get_data()
+        user = message.from_user
+
+        if user is None:
+            await message.answer(
+                "Не удалось определить твой Telegram-аккаунт. Попробуй позже."
+            )
+            return
+
+        await save_user_profile(
+            user_id=user.id,
+            display_name=data["display_name"],
+            username=user.username,
+            age=data["age"],
+            sex=data["sex"],
+            preferred_sex=data["preferred_sex"],
+            gap=data["gap"],
+            format=data["format"],
+            wants_to_learn=data["wants_to_learn"],
+            can_teach=data["can_teach"],
+        )
+
+        await state.clear()
         await message.answer(
-            "На этом пока закончили заполнение анкеты.",
+            "Анкета сохранена. На этом пока закончили заполнение анкеты.",
             reply_markup=main_menu,
         )
         return

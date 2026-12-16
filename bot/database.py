@@ -8,34 +8,150 @@ DATABASE_PATH = Path(__file__).resolve().parent.parent / "db.sqlite3"
 
 async def initialize_database() -> None:
     async with aiosqlite.connect(DATABASE_PATH) as db:
+        await db.execute("PRAGMA foreign_keys = ON")
+
         await db.execute(
             """
             CREATE TABLE IF NOT EXISTS users (
                 user_id INTEGER PRIMARY KEY,
                 display_name TEXT NOT NULL,
-                username TEXT
+                username TEXT,
+                age INTEGER NOT NULL CHECK (age BETWEEN 1 AND 120),
+                sex TEXT NOT NULL CHECK (sex IN ('M', 'F')),
+                preferred_sex TEXT NOT NULL
+                    CHECK (preferred_sex IN ('M', 'F', 'any')),
+                gap INTEGER NOT NULL CHECK (gap BETWEEN -1 AND 120),
+                format TEXT NOT NULL
+                    CHECK (format IN ('online', 'offline', 'any')) 
             )
             """
         )
+
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS skills (
+                skill_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT UNIQUE NOT NULL
+            )
+            """
+        )
+
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS user_skills (
+                user_id INTEGER NOT NULL,
+                skill_id INTEGER NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('learn', 'teach')),
+                rank INTEGER NOT NULL CHECK (rank BETWEEN 1 AND 3),
+                PRIMARY KEY (user_id, skill_id, role),
+                FOREIGN KEY (user_id) REFERENCES users(user_id)
+                    ON DELETE CASCADE,
+                FOREIGN KEY (skill_id) REFERENCES skills(skill_id)
+                    ON DELETE CASCADE
+            )
+            """
+        )
+
+        await db.execute(
+            """
+            CREATE TABLE IF NOT EXISTS swipes (
+                from_user_id INTEGER NOT NULL,
+                to_user_id INTEGER NOT NULL,
+                action TEXT NOT NULL CHECK (action IN ('like', 'skip')),
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (from_user_id, to_user_id),
+                CHECK (from_user_id != to_user_id),
+                FOREIGN KEY (from_user_id) REFERENCES users(user_id)
+                    ON DELETE CASCADE,
+                FOREIGN KEY (to_user_id) REFERENCES users(user_id)
+                    ON DELETE CASCADE
+            )
+            """
+        )
+
         await db.commit()
 
 
-async def save_user_identity(
+async def save_user_profile(
     user_id: int,
     display_name: str,
     username: str | None,
+    age: int,
+    sex: str,
+    preferred_sex: str,
+    gap: int,
+    format: str,
+    wants_to_learn: list[tuple[str, int]],
+    can_teach: list[tuple[str, int]],
 ) -> None:
     async with aiosqlite.connect(DATABASE_PATH) as db:
+        await db.execute("PRAGMA foreign_keys = ON")
+
         await db.execute(
             """
-            INSERT INTO users (user_id, display_name, username)
-            VALUES (?, ?, ?)
+            INSERT INTO users (
+                user_id,
+                display_name,
+                username,
+                age,
+                sex,
+                preferred_sex,
+                gap,
+                format
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(user_id) DO UPDATE SET
                 display_name = excluded.display_name,
-                username = excluded.username
+                username = excluded.username,
+                age = excluded.age,
+                sex = excluded.sex,
+                preferred_sex = excluded.preferred_sex,
+                gap = excluded.gap,
+                format = excluded.format
             """,
-            (user_id, display_name, username),
+            (
+                user_id,
+                display_name,
+                username,
+                age,
+                sex,
+                preferred_sex,
+                gap,
+                format,
+            ),
         )
+
+        await db.execute(
+            "DELETE FROM user_skills WHERE user_id = ?",
+            (user_id,),
+        )
+
+        for role, skills in (
+            ("learn", wants_to_learn),
+            ("teach", can_teach),
+        ):
+            for skill_name, rank in skills:
+                await db.execute(
+                    "INSERT OR IGNORE INTO skills (name) VALUES (?)",
+                    (skill_name,),
+                )
+
+                async with db.execute(
+                    "SELECT skill_id FROM skills WHERE name = ?",
+                    (skill_name,),
+                ) as cursor:
+                    row = await cursor.fetchone()
+
+                skill_id = row[0]
+
+                await db.execute(
+                    """
+                    INSERT INTO user_skills (user_id, skill_id, role, rank)
+                    VALUES (?, ?, ?, ?)
+                    """,
+                    (user_id, skill_id, role, rank),
+                )
+        
         await db.commit()
 
 
