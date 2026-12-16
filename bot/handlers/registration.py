@@ -16,7 +16,11 @@ from bot.keyboards import (
     skill_suggestion_menu,
 )
 from bot.database import save_user_profile
-from bot.skill_catalog import normalize_skill_name, suggest_skill_name
+from bot.skill_catalog import (
+    get_skill_label,
+    normalize_skill_name,
+    suggest_skill_name,
+)
 
 
 router = Router()
@@ -254,7 +258,7 @@ async def process_want_to_learn(
             )
             await state.set_state(RegistrationStates.confirm_skill)
             await message.answer(
-                f"Похожий навык в каталоге: «{suggested_skill}». Подходит?",
+                f"Похожий навык в каталоге: «{get_skill_label(suggested_skill)}». Подходит?",
                 reply_markup=skill_suggestion_menu,
             )
             return
@@ -271,7 +275,7 @@ async def process_want_to_learn(
 
     if any(existing_skill == skill_name for existing_skill, _ in wants_to_learn):
         await message.answer(
-            f"{skill_name} уже есть в списке. Введи другой навык.",
+            f"{get_skill_label(skill_name)} уже есть в списке. Введи другой навык.",
             reply_markup=registration_menu,
         )
         return
@@ -279,7 +283,7 @@ async def process_want_to_learn(
     await state.update_data(pending_learn_skill=skill_name)
     await state.set_state(RegistrationStates.learn_priority)
     await message.answer(
-        f"Нашел навык: {skill_name}.\n"
+        f"Нашел навык: {get_skill_label(skill_name)}.\n"
         "Выбери приоритет: 1 — самый высокий, "
         "2 — средний, 3 — самый низкий.",
         reply_markup=skill_rank_menu,
@@ -346,7 +350,7 @@ async def process_confirm_skill(
         )
         await state.set_state(input_state)
         await message.answer(
-            f"{skill_name} уже есть в списке. Введи другой навык.",
+            f"{get_skill_label(skill_name)} уже есть в списке. Введи другой навык.",
             reply_markup=registration_menu,
         )
         return
@@ -355,7 +359,7 @@ async def process_confirm_skill(
         next_state = RegistrationStates.learn_priority
         pending_key = "pending_learn_skill"
         prompt = (
-            f"Записал навык: {skill_name}.\n"
+            f"Записал навык: {get_skill_label(skill_name)}.\n"
             "Выбери приоритет: 1 — самый высокий, "
             "2 — средний, 3 — самый низкий."   
         )
@@ -363,7 +367,7 @@ async def process_confirm_skill(
         next_state = RegistrationStates.teach_level
         pending_key = "pending_teach_skill"
         prompt = (
-            f"Нашел навык: {skill_name}.\n"
+            f"Нашел навык: {get_skill_label(skill_name)}.\n"
             "Выбери уровень владения: 1 – продвинутый, " 
             "2 – средний, 3 – базовый."
         )
@@ -419,7 +423,7 @@ async def process_learn_priority(
     )
     await state.set_state(RegistrationStates.learn_more)
     await message.answer(
-        f"Добавил {skill_name} с приоритетом {priority}. "
+        f"Добавил {get_skill_label(skill_name)} с приоритетом {priority}. "
         "Добавить еще навык или закончить список?",
         reply_markup=skill_more_menu,
     )
@@ -476,7 +480,7 @@ async def process_can_teach(
             )
             await state.set_state(RegistrationStates.confirm_skill)
             await message.answer(
-                f"Похожий навык в каталоге: «{suggested_skill}». Подходит?",
+                f"Похожий навык в каталоге: «{get_skill_label(suggested_skill)}». Подходит?",
                 reply_markup=skill_suggestion_menu,
             )
             return
@@ -493,7 +497,7 @@ async def process_can_teach(
 
     if any(existing_skill == skill_name for existing_skill, _ in can_teach):
         await message.answer(
-            f"{skill_name} уже есть в списке. Введи другой навык.",
+            f"{get_skill_label(skill_name)} уже есть в списке. Введи другой навык.",
             reply_markup=registration_menu,
         )
         return
@@ -501,7 +505,7 @@ async def process_can_teach(
     await state.update_data(pending_teach_skill=skill_name)
     await state.set_state(RegistrationStates.teach_level)
     await message.answer(
-        f"Нашел навык: {skill_name}.\n"
+        f"Нашел навык: {get_skill_label(skill_name)}.\n"
         "Выбери уровень владения: 1 – продвинутый, "
         "2 – средний, 3 – базовый.",
         reply_markup=skill_rank_menu,
@@ -553,7 +557,7 @@ async def process_teach_level(
     )
     await state.set_state(RegistrationStates.teach_more)
     await message.answer(
-        f"Добавил {skill_name}, уровень – {level_labels[level]}. "
+        f"Добавил {get_skill_label(skill_name)}, уровень – {level_labels[level]}. "
         "Добавить еще навык или закончить список?",
         reply_markup=skill_more_menu,
     )
