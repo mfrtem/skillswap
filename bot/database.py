@@ -233,3 +233,77 @@ async def get_user_profile(
         "gap": row["gap"],
         "format": row["format"],
     }
+
+
+async def get_candidate_profiles(
+    user_id: int,
+) -> list[dict[str, int | str | list[tuple[str, int]]]]:
+    async with aiosqlite.connect(DATABASE_PATH) as db:
+        db.row_factory = aiosqlite.Row
+
+        async with db.execute(
+            """
+            SELECT user_id, age, sex, preferred_sex, gap, format
+            FROM users
+            WHERE users.user_id != ?
+            AND NOT EXISTS (
+                SELECT 1
+                FROM swipes
+                WHERE swipes.from_user_id = ?
+                AND swipes.to_user_id = users.user_id
+            )
+            ORDER BY users.user_id
+            """,
+            (user_id, user_id),
+        ) as cursor:
+            candidate_rows = await cursor.fetchall()
+
+        if not candidate_rows:
+            return []
+
+        profiles_by_id = {}
+
+        for row in candidate_rows:
+            profiles_by_id[row["user_id"]] = {
+                "id": row["user_id"],
+                "wants_to_learn": [],
+                "can_teach": [],
+                "sex": row["sex"],
+                "preferred_sex": row["preferred_sex"],
+                "age": row["age"],
+                "gap": row["gap"],
+                "format": row["format"],
+            }
+
+        async with db.execute(
+            """
+            SELECT
+                user_skills.user_id,
+                skills.name,
+                user_skills.role,
+                user_skills.rank
+            FROM user_skills
+            JOIN skills ON skills.skill_id = user_skills.skill_id
+            WHERE user_skills.user_id != ?
+            AND NOT EXISTS (
+                SELECT 1
+                FROM swipes
+                WHERE swipes.from_user_id = ?
+                AND swipes.to_user_id = user_skills.user_id
+            )
+            ORDER BY user_skills.user_id, user_skills.rank, skills.name
+            """,
+            (user_id, user_id),
+        ) as cursor:
+            skill_rows = await cursor.fetchall()
+
+    for skill_row in skill_rows:
+        profile = profiles_by_id[skill_row["user_id"]]
+        skill = (skill_row["name"], skill_row["rank"])
+
+        if skill_row["role"] == "learn":
+            profile["wants_to_learn"].append(skill)
+        else:
+            profile["can_teach"].append(skill)
+
+    return list(profiles_by_id.values())
