@@ -179,3 +179,57 @@ async def get_user_identity(
         "display_name": row["display_name"],
         "username": row["username"],
     }
+
+
+async def get_user_profile(
+        user_id: int,
+) -> dict[str, int | str | list[tuple[str, int]]] | None:
+    async with aiosqlite.connect(DATABASE_PATH) as db:
+        db.row_factory = aiosqlite.Row
+
+        async with db.execute(
+            """
+            SELECT user_id, age, sex, preferred_sex, gap, format
+            FROM users
+            WHERE user_id = ?
+            """,
+            (user_id,),
+        ) as cursor:
+            row = await cursor.fetchone()
+
+        if row is None:
+            return None
+
+        wants_to_learn: list[tuple[str, int]] = []
+        can_teach: list[tuple[str, int]] = []
+
+        async with db.execute(
+            """
+            SELECT skills.name, user_skills.role, user_skills.rank
+            FROM user_skills
+            JOIN skills ON skills.skill_id = user_skills.skill_id
+            WHERE user_skills.user_id = ?
+            ORDER BY user_skills.rank, skills.name
+            """,
+            (user_id,),
+        ) as cursor:
+            skill_rows = await cursor.fetchall()
+
+    for skill_row in skill_rows:
+        skill = (skill_row["name"], skill_row["rank"])
+
+        if skill_row["role"] == "learn":
+            wants_to_learn.append(skill)
+        else:
+            can_teach.append(skill)
+
+    return {
+        "id": row["user_id"],
+        "wants_to_learn": wants_to_learn,
+        "can_teach": can_teach,
+        "sex": row["sex"],
+        "preferred_sex": row["preferred_sex"],
+        "age": row["age"],
+        "gap": row["gap"],
+        "format": row["format"],
+    }
