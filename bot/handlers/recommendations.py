@@ -126,6 +126,37 @@ async def build_candidate_card(
     return text, match["id"]
 
 
+async def build_incoming_like_card(
+    user_id: int,
+    liker_id: int,
+) -> str:
+    """Show the liker’s profile and compatibility before the user responds."""
+    profile = await get_user_profile(user_id)
+    liker = await get_user_profile(liker_id)
+    identity = await get_user_identity(liker_id)
+
+    if profile is None or liker is None:
+        return "Кому-то понравилась твоя анкета. Ответишь взаимно?"
+
+    display_name = (
+        identity["display_name"] if identity is not None else "Пользователь"
+    )
+    sex_labels = {"M": "Мужчина", "F": "Женщина"}
+    match = recommend(profile=profile, candidates=[liker], limit=1)
+    compatibility = f"{match[0]['score']:.0%}" if match else "—"
+    match_details = build_match_details(profile, liker)
+
+    return (
+        "Тебе поставили лайк!\n\n"
+        f"{display_name}\n"
+        f"Возраст: {liker['age']}\n"
+        f"Пол: {sex_labels.get(liker['sex'], 'Не указан')}\n"
+        f"Совместимость: {compatibility}\n"
+        f"{match_details}\n\n"
+        "Ответишь взаимно?"
+    )
+
+
 async def notify_mutual_match(
     bot: Bot,
     first_user_id: int,
@@ -228,7 +259,10 @@ async def process_swipe(callback: CallbackQuery) -> None:
             try:
                 await callback.bot.send_message(
                     chat_id=candidate_id,
-                    text="Кому-то понравилась твоя анкета. Ответишь взаимно?",
+                    text=await build_incoming_like_card(
+                        user_id=candidate_id,
+                        liker_id=user_id,
+                    ),
                     reply_markup=incoming_like_menu(user_id),
                 )
             except TelegramForbiddenError:
