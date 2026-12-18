@@ -24,6 +24,7 @@
   - [`model.joblib`](https://github.com/mfrtem/skillswap/blob/main/recommender/model.joblib) — сохранённая обученная модель.
   - [`predictor.py`](https://github.com/mfrtem/skillswap/blob/main/recommender/predictor.py) — функция `recommend(profile, candidates, limit)` для ранжирования кандидатов.
 - [`pyproject.toml`](https://github.com/mfrtem/skillswap/blob/main/pyproject.toml) и [`uv.lock`](https://github.com/mfrtem/skillswap/blob/main/uv.lock) — конфигурация зависимостей и окружения.
+- [`seed.py`](https://github.com/mfrtem/skillswap/blob/main/seed.py) — скрипт для наполнения БД тестовыми анкетами 
 
 <h3 align="center">Как запустить</h3>
 
