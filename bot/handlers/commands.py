@@ -13,7 +13,9 @@ router = Router()
 @router.message(CommandStart())
 async def start_handler(message: Message) -> None:
     await message.answer(
-        "Привет! Это бот SkillSwap.",
+        "Привет! Я SkillSwap — помогаю найти напарника для обмена навыками. "
+        "Ты расскажешь, чему хочешь научиться и чем можешь поделиться, а я "
+        "подберу подходящие анкеты.\nДля начала нажми «Заполнить анкету».",
         reply_markup=main_menu
         )
 
@@ -29,6 +31,18 @@ def format_profile_skills(
         f"• {get_skill_label(name)} — {rank_labels[rank]}"
         for name, rank in skills
     )
+
+
+def format_age_gap(gap: int) -> str:
+    if gap == -1:
+        return "не важна"
+
+    if gap % 10 == 1 and gap % 100 != 11:
+        unit = "года"
+    else:
+        unit = "лет"
+
+    return f"до {gap} {unit}"
 
 
 @router.message(F.text == "Моя анкета")
@@ -75,11 +89,7 @@ async def show_profile(message: Message) -> None:
         3: "базовый уровень",
     }
 
-    gap_text = (
-        "не важна"
-        if profile["gap"] == -1
-        else f"до {profile['gap']} лет"
-    )
+    gap_text = format_age_gap(profile["gap"])
 
     text = (
         f"Твоя анкета — {display_name}\n"
@@ -103,7 +113,13 @@ async def show_profile(message: Message) -> None:
 @router.message(F.text == "Помощь")
 async def help_handler(message: Message) -> None:
     help_text = (
-        "SkillSwap помогает найти партнера для совместного обучения.\n\n"
+        "SkillSwap помогает найти человека для совместного обучения.\n\n"
+        "• «Заполнить анкету» — создать или обновить профиль.\n"
+        "• «Моя анкета» — посмотреть сохранённые данные.\n"
+        "• «Найти напарника» — просматривать рекомендации по одной.\n\n"
+        "В карточке рекомендации видны имя, возраст, пол, оценка совместимости "
+        "и причина рекомендации. Нажми ❤️ «Лайк» или 👎 «Пропустить». Если лайк взаимный, "
+        "бот пришлёт вам username друг друга!\n\n"
         "Доступные команды:\n"
         "/start – начать работу\n"
         "/register – начать заполнение анкеты\n"
