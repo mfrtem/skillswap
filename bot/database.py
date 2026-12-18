@@ -307,3 +307,24 @@ async def get_candidate_profiles(
             profile["can_teach"].append(skill)
 
     return list(profiles_by_id.values())
+
+
+async def save_user_swipe(
+        from_user_id: int,
+        to_user_id: int,
+        action: str,
+) -> None:
+    if action not in {"like", "skip"}:
+        raise ValueError("Действие должно быть 'like' или 'skip'.")
+
+    async with aiosqlite.connect(DATABASE_PATH) as db:
+        await db.execute("PRAGMA foreign_keys = ON")
+        await db.execute(
+            """
+            INSERT INTO swipes (from_user_id, to_user_id, action)
+            VALUES (?, ?, ?)
+            ON CONFLICT(from_user_id, to_user_id) DO NOTHING
+            """,
+            (from_user_id, to_user_id, action),
+        )
+        await db.commit()

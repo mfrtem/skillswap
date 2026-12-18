@@ -1,4 +1,9 @@
-from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
+from aiogram.types import (
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    KeyboardButton,
+    ReplyKeyboardMarkup,
+)
 
 
 main_menu = ReplyKeyboardMarkup(
@@ -94,3 +99,20 @@ skill_suggestion_menu = ReplyKeyboardMarkup(
     ],
     resize_keyboard=True,
 )
+
+
+def swipe_menu(candidate_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="❤️ Лайк",
+                    callback_data=f"swipe:like:{candidate_id}",
+                ),
+                InlineKeyboardButton(
+                    text="👎 Пропустить",
+                    callback_data=f"swipe:skip:{candidate_id}",
+                ),
+            ],
+        ],
+    )
