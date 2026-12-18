@@ -9,6 +9,7 @@ from aiogram.types import (
 main_menu = ReplyKeyboardMarkup(
     keyboard=[
         [KeyboardButton(text="Заполнить анкету")],
+        [KeyboardButton(text="Моя анкета")],
         [KeyboardButton(text="Найти напарника")],
         [KeyboardButton(text="Помощь")],
     ],
@@ -127,7 +128,7 @@ def incoming_like_menu(liker_id: int) -> InlineKeyboardMarkup:
                     callback_data=f"incoming:like:{liker_id}",
                 ),
                 InlineKeyboardButton(
-                    text="Пропустить",
+                    text="👎 Пропустить",
                     callback_data=f"incoming:skip:{liker_id}",
                 ),
             ],

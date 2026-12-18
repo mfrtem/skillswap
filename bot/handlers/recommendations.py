@@ -10,10 +10,77 @@ from bot.database import (
     save_user_swipe,
 )
 from bot.keyboards import incoming_like_menu, swipe_menu
+from bot.skill_catalog import get_skill_label
 from recommender.predictor import recommend
 
 
 router = Router()
+
+
+def format_skill_names(skill_names: list[str]) -> str:
+    labels = [f"«{get_skill_label(name)}»" for name in skill_names]
+
+    if len(labels) == 1:
+        return labels[0]
+
+    return f"{', '.join(labels[:-1])} и {labels[-1]}"
+
+
+def build_match_details(profile: dict, candidate: dict) -> str:
+    wants = {
+        name.casefold(): name 
+        for name, _ in profile.get("wants_to_learn", [])
+    }
+    teaches = {
+        name.casefold(): name 
+        for name, _ in profile.get("can_teach", [])
+    }
+    candidate_wants = {
+        name.casefold()
+        for name, _ in candidate.get("wants_to_learn", [])
+    }
+    candidate_teaches = {
+        name.casefold()
+        for name, _ in candidate.get("can_teach", [])
+    }
+
+    details = []
+
+    can_help = [
+        wants[name]
+        for name in wants
+        if name in candidate_teaches
+    ]
+    if can_help:
+        noun = "навыком" if len(can_help) == 1 else "навыками"
+        details.append(
+            f"Может помочь с {noun} {format_skill_names(can_help)}."
+        )
+
+    can_learn = [
+        teaches[name]
+        for name in teaches
+        if name in candidate_wants
+    ]
+    if can_learn:
+        details.append(
+            f"Может учиться у тебя: {format_skill_names(can_learn)}."
+        )
+
+    shared = [
+        wants[name]
+        for name in wants
+        if name in candidate_wants and name not in candidate_teaches
+    ]
+    if shared:
+        details.append(
+            f"Оба хотите изучать: {format_skill_names(shared)}."
+        )
+
+    if not details:
+        return "Есть совпадение по другим предпочтениям."
+
+    return "\n".join(details)
 
 
 async def build_candidate_card(
@@ -31,16 +98,29 @@ async def build_candidate_card(
         return "Пока нет новых кандидатов для рекомендаций.", None
 
     match = matches[0]
+    candidate = next(
+        candidate
+        for candidate in candidates
+        if candidate["id"] == match["id"]
+    )
     identity = await get_user_identity(match["id"])
 
     display_name = (
         identity["display_name"] if identity is not None else "Пользователь"
     )
+    sex_labels = {
+        "M": "Мужчина",
+        "F": "Женщина",
+    }
+    sex_label = sex_labels.get(candidate["sex"], "Не указан")
+    match_details = build_match_details(profile, candidate)
 
     text = (
         f"{display_name}\n"
+        f"Возраст: {candidate['age']}\n"
+        f"Пол: {sex_label}\n"
         f"Совместимость: {match['score']:.0%}\n"
-        f"{match['reason']}"
+        f"{match_details}"
     )
 
     return text, match["id"]
