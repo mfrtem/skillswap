@@ -1,20 +1,23 @@
-from aiogram import F, Router
+from aiogram import Bot, F, Router
+from aiogram.exceptions import TelegramForbiddenError
 from aiogram.types import CallbackQuery, Message
 
 from bot.database import (
     get_candidate_profiles,
+    get_swipe_action,
     get_user_identity,
     get_user_profile,
     save_user_swipe,
 )
-from bot.keyboards import swipe_menu
+from bot.keyboards import incoming_like_menu, swipe_menu
 from recommender.predictor import recommend
 
 
 router = Router()
 
+
 async def build_candidate_card(
-        user_id: int,
+    user_id: int,
 ) -> tuple[str, int | None]:
     profile = await get_user_profile(user_id)
 
@@ -30,24 +33,56 @@ async def build_candidate_card(
     match = matches[0]
     identity = await get_user_identity(match["id"])
 
-    if identity is None:
-        display_name = "Пользователь"
-        username = ""
-    else:
-        display_name = identity["display_name"]
-        username = (
-            f" (@{identity['username']})"
-            if identity["username"]
-            else ""
-        )
+    display_name = (
+        identity["display_name"] if identity is not None else "Пользователь"
+    )
 
     text = (
-        f"{display_name}{username}\n"
+        f"{display_name}\n"
         f"Совместимость: {match['score']:.0%}\n"
         f"{match['reason']}"
     )
 
     return text, match["id"]
+
+
+async def notify_mutual_match(
+    bot: Bot,
+    first_user_id: int,
+    second_user_id: int,
+) -> None:
+    first_identity = await get_user_identity(first_user_id)
+    second_identity = await get_user_identity(second_user_id)
+
+    if first_identity is None or second_identity is None:
+        return
+
+    first_contact = (
+        f"@{first_identity['username']}"
+        if first_identity["username"]
+        else first_identity["display_name"]
+    )
+    second_contact = (
+        f"@{second_identity['username']}"
+        if second_identity["username"]
+        else second_identity["display_name"]
+    )
+
+    for recipient_id, partner_contact in (
+        (first_user_id, second_contact),
+        (second_user_id, first_contact),
+    ):
+        try:
+            await bot.send_message(
+                chat_id=recipient_id,
+                text=(
+                    "У вас взаимный лайк!\n"
+                    f"Username напарника: {partner_contact}"
+                ),
+            )
+        except TelegramForbiddenError:
+            continue
+
 
 @router.message(F.text == "Найти напарника")
 async def find_partner(message: Message) -> None:
@@ -61,8 +96,13 @@ async def find_partner(message: Message) -> None:
 
     await message.answer(
         text,
-        reply_markup=swipe_menu(candidate_id) if candidate_id is not None else None,
+        reply_markup=(
+            swipe_menu(candidate_id)
+            if candidate_id is not None
+            else None
+        ),
     )
+
 
 @router.callback_query(F.data.startswith("swipe:"))
 async def process_swipe(callback: CallbackQuery) -> None:
@@ -79,6 +119,13 @@ async def process_swipe(callback: CallbackQuery) -> None:
         await callback.answer("Не удалось обработать выбор.", show_alert=True)
         return
 
+    user_id = callback.from_user.id
+    existing_action = await get_swipe_action(user_id, candidate_id)
+
+    if existing_action is not None:
+        await callback.answer("Ты уже выбрал действие для этой анкеты.")
+        return
+
     await save_user_swipe(
         from_user_id=callback.from_user.id,
         to_user_id=candidate_id,
@@ -92,10 +139,31 @@ async def process_swipe(callback: CallbackQuery) -> None:
         "Лайк сохранен." if action == "like" else "Кандидат пропущен."
     )
 
-    text, next_candidate_id = await build_candidate_card(callback.from_user.id)
+    if action == "like":
+        reverse_action = await get_swipe_action(candidate_id, user_id)
+
+        if reverse_action == "like":
+            await notify_mutual_match(callback.bot, user_id, candidate_id)
+        elif reverse_action is None:
+            try:
+                await callback.bot.send_message(
+                    chat_id=candidate_id,
+                    text="Кому-то понравилась твоя анкета. Ответишь взаимно?",
+                    reply_markup=incoming_like_menu(user_id),
+                )
+            except TelegramForbiddenError:
+                await callback.bot.send_message(
+                    chat_id=user_id,
+                    text=(
+                        "Лайк сохранен, но не удалось отправить уведомление "
+                        "кандидату. Возможно, он заблокировал бота."
+                    ),
+                )
+
+    text, next_candidate_id = await build_candidate_card(user_id)
 
     await callback.bot.send_message(
-        chat_id=callback.from_user.id,
+        chat_id=user_id,
         text=text,
         reply_markup=(
             swipe_menu(next_candidate_id)
@@ -103,3 +171,48 @@ async def process_swipe(callback: CallbackQuery) -> None:
             else None
         ),
     )
+
+
+@router.callback_query(F.data.startswith("incoming:"))
+async def process_incoming_like(callback: CallbackQuery) -> None:
+    data = callback.data or ""
+
+    try:
+        prefix, action, liker_id_text = data.split(":", maxsplit=2)
+        liker_id = int(liker_id_text)
+    except ValueError:
+        await callback.answer("Не удалось обработать выбор.", show_alert=True)
+        return
+
+    if prefix != "incoming" or action not in {"like", "skip"}:
+        await callback.answer("Не удалось обработать выбор.", show_alert=True)
+        return
+
+    user_id = callback.from_user.id
+    incoming_action = await get_swipe_action(liker_id, user_id)
+
+    if incoming_action != "like":
+        await callback.answer("Это уведомление уже недействительно.", show_alert=True)
+        return
+
+    existing_action = await get_swipe_action(user_id, liker_id)
+
+    if existing_action is not None:
+        await callback.answer("Ты уже ответил на этот лайк.")
+        return
+
+    await save_user_swipe(
+        from_user_id=user_id,
+        to_user_id=liker_id,
+        action=action,
+    )
+
+    if isinstance(callback.message, Message):
+        await callback.message.edit_reply_markup(reply_markup=None)
+
+    await callback.answer(
+        "Лайк отправлен." if action == "like" else "Ответ сохранен."
+    )
+
+    if action == "like":
+        await notify_mutual_match(callback.bot, user_id, liker_id)

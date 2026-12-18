@@ -116,3 +116,20 @@ def swipe_menu(candidate_id: int) -> InlineKeyboardMarkup:
             ],
         ],
     )
+
+
+def incoming_like_menu(liker_id: int) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="❤️ Лайкнуть в ответ",
+                    callback_data=f"incoming:like:{liker_id}",
+                ),
+                InlineKeyboardButton(
+                    text="Пропустить",
+                    callback_data=f"incoming:skip:{liker_id}",
+                ),
+            ],
+        ],
+    )

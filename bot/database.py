@@ -328,3 +328,21 @@ async def save_user_swipe(
             (from_user_id, to_user_id, action),
         )
         await db.commit()
+
+
+async def get_swipe_action(
+        from_user_id: int,
+        to_user_id: int,
+) -> str | None:
+    async with aiosqlite.connect(DATABASE_PATH) as db:
+        async with db.execute(
+            """
+            SELECT action
+            FROM swipes
+            WHERE from_user_id = ? AND to_user_id = ?
+            """,
+            (from_user_id, to_user_id),
+        ) as cursor:
+            row = await cursor.fetchone()
+
+    return row[0] if row is not None else None
